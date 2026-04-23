@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>redBus Indonesia | Full Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap');
+        body { font-family: 'Montserrat', sans-serif; background-color: #F4F7F8; transition: 0.3s; }
+        .rb-red { background-color: #D84E55; }
+        .hero-bg { background: linear-gradient(rgba(100, 0, 30, 0.8), rgba(100, 0, 30, 0.8)), url('https://www.redbus.id/i/res/home/HeroBanner_ID.png'); background-size: cover; background-position: center; height: 400px; }
+        .page { display: none; }
+        .active { display: block; }
+        .seat { border: 1.5px solid #cbd5e1; border-radius: 4px; width: 35px; height: 35px; cursor: pointer; font-size: 10px; display: flex; align-items: center; justify-content: center; background: white; }
+        .seat.selected { background-color: #10b981 !important; color: white; border-color: #059669; }
+        .seat.occupied { background-color: #e2e8f0; cursor: not-allowed; border: none; color: transparent; }
+    </style>
+</head>
+<body>
+
+    <nav class="bg-white px-4 md:px-20 py-4 flex justify-between items-center sticky top-0 z-[1000] shadow-sm">
+        <img src="https://st.redbus.in/Images/rdc/rdc-redbus-logo.svg" class="h-8 cursor-pointer" onclick="goToHome()">
+        <div class="hidden md:flex gap-8 text-[12px] font-bold text-gray-600 uppercase">
+            <span>Membantu</span> | <span>Tiket Saya</span> | <span>Akun</span>
+        </div>
+    </nav>
+
+    <div id="page-home" class="page active">
+        <div class="hero-bg flex flex-col items-center justify-center text-center text-white p-4">
+            <h1 class="text-4xl font-black mb-6 uppercase tracking-tighter italic">Tempat Pemesanan Tiket Bus #1</h1>
+        </div>
+        <div class="max-w-5xl mx-auto px-4 -mt-16">
+            <div class="bg-white rounded-xl shadow-2xl p-4 flex flex-col md:flex-row gap-2 border border-gray-100">
+                <input type="text" id="origin" placeholder="Dari (Contoh: Jakarta)" class="flex-1 p-4 border rounded-lg font-bold outline-none">
+                <input type="text" id="destination" placeholder="Ke (Contoh: Surabaya)" class="flex-1 p-4 border rounded-lg font-bold outline-none">
+                <button onclick="runSearch()" class="rb-red text-white px-10 py-4 rounded-lg font-black hover:bg-red-700">CARI BUS</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-results" class="page max-w-6xl mx-auto p-6">
+        <div class="flex flex-col md:flex-row gap-6">
+            <aside class="w-full md:w-64 bg-white p-5 rounded-xl shadow-sm h-fit">
+                <h3 class="font-bold border-b pb-2 mb-4 text-xs uppercase">Filter</h3>
+                <p class="text-[10px] font-bold text-gray-400 uppercase">Waktu Keberangkatan</p>
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                    <button class="border p-2 text-[10px] rounded font-bold">Pagi</button>
+                    <button class="border p-2 text-[10px] rounded font-bold">Malam</button>
+                </div>
+            </aside>
+
+            <div id="bus-feed" class="flex-1 space-y-4">
+                </div>
+        </div>
+    </div>
+
+    <div id="seat-modal" class="fixed inset-0 bg-black/60 hidden z-[2000] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="modal-bus-name" class="text-xl font-black italic">PILIH KURSI</h2>
+                <button onclick="closeModal()" class="text-gray-400 font-bold">X</button>
+            </div>
+            <div class="bg-gray-100 p-8 rounded-[40px] border-4 border-gray-200 relative">
+                <div id="seat-layout" class="grid grid-cols-5 gap-3"></div>
+            </div>
+            <div class="mt-6 flex justify-between items-center">
+                <div>
+                    <p class="text-xs font-bold text-gray-400">TOTAL</p>
+                    <p id="total-price" class="text-xl font-black rb-text-red">Rp 0</p>
+                </div>
+                <button onclick="confirmBooking()" class="rb-red text-white px-8 py-3 rounded-lg font-black">KONFIRMASI</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DATABASE BUS (Engine)
+        const busData = [
+            { id: 1, po: "Medali Mas", from: "jakarta", to: "malang", price: 380000, class: "Executive", time: "12:00" },
+            { id: 2, po: "Sinar Jaya", from: "jakarta", to: "surabaya", price: 250000, class: "Suite Class", time: "18:30" },
+            { id: 3, po: "Rosalia Indah", from: "jakarta", to: "surabaya", price: 450000, class: "Double Decker", time: "19:00" },
+            { id: 4, po: "Sempati Star", from: "medan", to: "aceh", price: 220000, class: "Patas VIP", time: "20:00" }
+        ];
+
+        let selectedBus = null;
+
+        function runSearch() {
+            const org = document.getElementById('origin').value.toLowerCase();
+            const dst = document.getElementById('destination').value.toLowerCase();
+            
+            if(!org || !dst) return alert("Isi kota asal dan tujuan!");
+
+            const results = busData.filter(b => b.from.includes(org) && b.to.includes(dst));
+            renderResults(results);
+            
+            document.getElementById('page-home').classList.remove('active');
+            document.getElementById('page-results').classList.add('active');
+        }
+
+        function renderResults(list) {
+            const container = document.getElementById('bus-feed');
+            container.innerHTML = list.length > 0 ? '' : '<div class="bg-white p-10 rounded-xl text-center font-bold">Bus tidak ditemukan untuk rute ini.</div>';
+
+            list.forEach(bus => {
+                container.innerHTML += `
+                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between items-center gap-6">
+                        <div class="flex-1">
+                            <h2 class="font-black text-xl italic text-gray-800 uppercase">${bus.po}</h2>
+                            <p class="text-xs font-bold text-gray-400 uppercase">${bus.class}</p>
+                        </div>
+                        <div class="flex-1 text-center">
+                            <p class="text-2xl font-black">${bus.time}</p>
+                            <p class="text-[10px] text-gray-400 font-bold">ESTIMASI TIBA</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-2xl font-black rb-text-red">Rp ${bus.price.toLocaleString()}</p>
+                            <button onclick="openSeatModal(${bus.id})" class="rb-red text-white px-6 py-2 rounded font-bold text-sm mt-2">Lihat kursi</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function openSeatModal(busId) {
+            selectedBus = busData.find(b => b.id === busId);
+            document.getElementById('modal-bus-name').innerText = selectedBus.po;
+            document.getElementById('total-price').innerText = 'Rp 0';
+            
+            const layout = document.getElementById('seat-layout');
+            layout.innerHTML = '';
+
+            for(let i=1; i<=25; i++) {
+                if(i % 5 === 3) { // Jalur jalan tengah
+                    layout.innerHTML += `<div></div>`;
+                } else {
+                    const occ = Math.random() > 0.7;
+                    layout.innerHTML += `<div class="seat ${occ ? 'occupied' : ''}" onclick="selectSeat(this, ${selectedBus.price})">${i}</div>`;
+                }
+            }
+            document.getElementById('seat-modal').classList.remove('hidden');
+        }
+
+        function selectSeat(el, price) {
+            if(el.classList.contains('occupied')) return;
+            document.querySelectorAll('.seat').forEach(s => s.classList.remove('selected'));
+            el.classList.add('selected');
+            document.getElementById('total-price').innerText = `Rp ${price.toLocaleString()}`;
+        }
+
+        function confirmBooking() {
+            if(!document.querySelector('.seat.selected')) return alert("Pilih kursi dulu!");
+            alert(`Booking Berhasil untuk ${selectedBus.po}!\nTiket akan dikirim ke Email/WhatsApp.`);
+            closeModal();
+            goToHome();
+        }
+
+        function closeModal() { document.getElementById('seat-modal').classList.add('hidden'); }
+        function goToHome() { 
+            document.getElementById('page-results').classList.remove('active');
+            document.getElementById('page-home').classList.add('active');
+        }
+    </script>
+</body>
+</html>
